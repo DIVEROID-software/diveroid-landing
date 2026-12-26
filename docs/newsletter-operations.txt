@@ -1,4 +1,13 @@
-CURRENT POLICY — owner removed campaign cap, 2026-11-09
+Public WatchDive templates — December 2026
+
+Image, button and plain-text links use https://watchdive.diveroid.com/scuba
+for English and https://watchdive.diveroid.com/ko/scuba for Korean. Append
+?utm_source=Ads&utm_medium=banner&utm_campaign=Watchdive to both destinations.
+The former dashboard utm_id and hash fragment are obsolete. Keep historical
+campaign and provider keys unchanged. This template update does not authorize
+reactivating the legacy newsletter workflow or replaying past sends.
+
+Historical policy — owner removed campaign cap, 2026-11-09
 
 The active runner is scripts/newsletter-daily.mjs. newsletter.yml checks the
 same Season 2 Notion database once a day at 01:00 UTC / 10:00 Asia/Seoul.
