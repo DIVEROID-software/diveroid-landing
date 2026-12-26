@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DATABASE_ID,richText,emailOf} from '../lib/subscriptions.mjs';
-import {CAMPAIGN,P,readState,textOf,dateOf,hashEmail} from '../lib/newsletter.mjs';
-import {dailyLanguage,selectDaily,runDaily,renderDaily,TEMPLATE,PRELAUNCH_URL} from '../lib/newsletter-daily.mjs';
+import {CAMPAIGN,P,readState,textOf,dateOf,hashEmail,renderMessage} from '../lib/newsletter.mjs';
+import {dailyLanguage,selectDaily,runDaily,renderDaily,TEMPLATE} from '../lib/newsletter-daily.mjs';
 process.env.NEWSLETTER_TOKEN_SECRET='isolated-daily-test-only-secret-123456789';
 const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const now=new Date('2026-11-09T06:00:00Z');
@@ -41,9 +41,27 @@ test('only safe rows enter; duplicate opt-outs, test/internal mail and ambiguous
  c.properties['Reoon Status'].select.name='catch_all';d.properties.Email.title[0].text.content='jay@diveroid.com';e.properties.Email.title[0].text.content='test+123@gmail.com';f.properties[P.data]=richText(JSON.stringify({campaign:CAMPAIGN,attemptAt:now.toISOString()}));
  assert.equal(selectDaily([a,b,c,d,e,f]).candidates.length,0);
 });
-test('immediate templates preserve sender, signed opt-out and exact requested Prelaunch fragment in both languages',()=>{
- for(const language of ['ko','en']){const r=row(),state={campaign:CAMPAIGN,language,at:now.toISOString(),emailHash:hashEmail(emailOf(r)),template:TEMPLATE};const m=renderDaily(r,state);
-  assert.equal(m.from,'DIVEROID <help@diveroid.com>');assert.equal(m.reply_to,'help@diveroid.com');assert.equal(m.scheduled_at,undefined);assert.ok(m.text.includes(PRELAUNCH_URL));assert.ok(m.html.includes(PRELAUNCH_URL.replaceAll('&','&amp;')));assert.ok(m.headers['List-Unsubscribe'].includes('action=unsubscribe'));assert.ok(!m.html.includes('href="https://watchdive.diveroid.com/'));assert.ok(!m.html.includes('December'));assert.ok(!m.html.includes('12월'));
+test('both renderers link the image, button and plain text to the localized WatchDive page',()=>{
+ for(const language of ['ko','en']){
+  const r=row(),state={campaign:CAMPAIGN,language,at:now.toISOString(),emailHash:hashEmail(emailOf(r)),template:TEMPLATE};
+  const path=language==='ko'?'/ko/scuba':'/scuba';
+  const url='https://watchdive.diveroid.com'+path+'?utm_source=Ads&utm_medium=banner&utm_campaign=Watchdive';
+  const daily=renderDaily(r,state);
+  assert.equal(daily.scheduled_at,undefined);
+  for(const m of [daily,renderMessage(r,state)]){
+   assert.equal(m.from,'DIVEROID <help@diveroid.com>');
+   assert.equal(m.reply_to,'help@diveroid.com');
+   assert.ok(m.headers['List-Unsubscribe'].includes('action=unsubscribe'));
+   assert.ok(m.html.includes('action=unsubscribe')&&m.text.includes('action=unsubscribe'));
+   assert.ok(m.html.includes('action=open'));
+   const anchors=[...m.html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)];
+   const product=anchors.filter(a=>a[1].startsWith('https://watchdive.diveroid.com/'));
+   assert.deepEqual(product.map(a=>a[1]),[url,url].map(u=>u.replaceAll('&','&amp;')));
+   assert.match(product[0][2],/<img\b/i);
+   assert.match(product[1][2],/WatchDive/);
+   assert.deepEqual(m.text.match(/https:\/\/watchdive\.diveroid\.com\/\S+/g),[url]);
+   assert.doesNotMatch(m.html+m.text,/prelaunch|utm_id=|December|12월/i);
+  }
  }
 });
 test('a confirmed old cancellation is required before a new immediate message; repeats never resend',async()=>{
